@@ -1,0 +1,188 @@
+openapi: 3.0.0
+info:
+  title: Movie Ticket Payment API
+  description: This API allows for customers to make online payments for movie tickets. During the process, customers select tickets based on desired preferences and make payments using various methods such as credit or debit card.
+  version: 1.0.0
+
+servers:
+  - url: https://api.movietheater.com
+    description: Movie theater server
+  - url: https://api.cardbank.com
+    description: Payment method server
+
+paths:
+  /payment:
+    post:
+      summary: Make a payment for selected movie tickets
+      description: Sends a payment request to the payment processor for the selected movie tickets. Includes booking and card details.
+      requestBody:
+        description: Payment request body
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  type: string
+                  description: Username of user making payment
+                  example: "fernandezmarco"
+                bookingDetails:
+                  type: object
+                  properties:
+                    movieName:
+                      type: string
+                      description: Name of movie
+                      example: "Whiplash"
+                    showtime:
+                      type: string
+                      format: date-time
+                      description: Scheduled time of the movie showing (UTC)
+                      example: "2025-10-25T19:00:00Z"
+                    seatNumbers:
+                      type: array
+                      description: List of seat(s) being purchased
+                      items:
+                        type: string
+                      example: ["E6", "E7", "E8"]
+                    totalAmount:
+                      type: number
+                      format: float
+                      description: Total cost being charged to the card
+                      example: 27.98
+                cardDetails:
+                  type: object
+                  description: Card information used to complete the payment (Credit/Debit)
+                  properties:
+                    cardNumber:
+                      type: string
+                      description: Credit/debit card number
+                      example: "4200-4242-4242-4242"
+                    expiryDate:
+                      type: string
+                      description: Expiration date of the card in MM/YY format
+                      example: "10/27"
+                    cvv:
+                      type: string
+                      description: 3-digit security code
+                      example: "111"
+      responses:
+        '200':
+          description: Payment processed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    description: Result of the charge (success or failure)
+                    example: "Success"
+                  transactionId:
+                    type: string
+                    description: identifier for this transaction
+                    example: "pbc_asdf232"
+        '400':
+          description: Payment failed due to invalid or missing input
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    description: Description of what went wrong
+                    example: "Invalid card details/number"
+  /payment/{transactionId}:
+    get:
+      summary: Get payment status for a transaction
+      description: Retrieves the current status of a specific payment transaction that was previously attempted or completed.
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          description: identifier for the transaction
+          schema:
+            type: string
+            example: "txn_9f82ab1c"
+      responses:
+        '200':
+          description: Successfully retrieved payment 
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    description: Payment status for this transaction
+                    example: "Success"
+
+        '404':
+          description: Transaction not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    description: Error message
+                    example: "Transaction not found"
+
+    delete:
+      summary: Cancel or refund a payment transaction
+      description: Attempts to cancel or refund a previously processed payment. Some transactions may not be cancelable. For example, if tickets are marked nonrefundable.
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          description: Unique identifier for the transaction to cancel
+          schema:
+            type: string
+            example: "pbc_adsf82ab1c"
+      responses:
+        '200':
+          description: Payment successfully canceled or refunded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    description: Result of the cancel/refund action
+                    example: "Transaction cancelled and refunded"
+        '400':
+          description: Refund/cancel request is invalid or not allowed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    description: Error/Reason the cancellation was rejected
+                    example: "This transaction is tied to a nonrefundable ticket"
+        '404':
+          description: Transaction not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    description: Error message
+                    example: "No transaction exists for the provided ID"
+        '500':
+          description: Internal server error while attempting cancellation/refund
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    description: Generic server-side error message
+                    example: "Refund service is currently unavailable"
